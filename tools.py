@@ -16,6 +16,15 @@ def fits(rule_list, value):
         return True
     return value in rule_list
 
+def delay_group(value):
+    if value in ["manual", "immediate"]:
+        return value
+    days = int(value)
+    if days < 3:
+        return 	"<3"
+    if days <= 5:
+        return  "3-5"
+    return ">5"
 
 def matching_rules(payment):
     shop = get_shop(payment["merchant"])
@@ -40,9 +49,14 @@ def matching_rules(payment):
     # 6. rule allows this shop's category
     r = r[r["merchant_category_code"].apply(lambda x: fits(x,shop["merchant_category_code"]))]
 
+    # 7. rule allows this shop's capture delay
+    r = r[r["capture_delay"].isna() | (r["capture_delay"] == delay_group(shop["capture_delay"]))]
     return r
  
 
 print(fee(0.1, 19, 100))
 print(get_shop("Crossfit_Hanna"))
 print(len(matching_rules(payments.iloc[0])))
+print(delay_group("1"))
+print(delay_group("7"))
+print(delay_group("manual"))
