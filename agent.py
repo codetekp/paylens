@@ -9,14 +9,18 @@ load_dotenv()
 
 
 @tool
-def fees_for_payment(payment_index: int) -> dict:
-    """Returns the fee in euros for every fee rule that matches one payment.
-    An empty result means no rule applies, so the answer is 'Not Applicable'.
+def fees_for_payment(payment_index: int) -> list:
+    """Returns one item per matching fee rule, like [{'rule_id': 572, 'fee_eur': 0.12}].
+    An empty list means no rule applies, so the answer is 'Not Applicable'.
 
     Args:
-        payment_index: Row number of the payment in payments.csv (0 is the first payment).
+        payment_index: Row index of the payment in payments.csv, counting from 0.
     """
-    return tools.payment_fees(tools.payments.iloc[payment_index])
+    fees = tools.payment_fees(tools.payments.iloc[payment_index])
+    result = []
+    for rule_id, fee in fees.items():
+        result.append({"rule_id": int(rule_id), "fee_eur": float(fee)})
+    return result
 
 
 @tool
@@ -24,7 +28,7 @@ def rules_for_payment(payment_index: int) -> list:
     """Returns the IDs of all fee rules that match one payment.
 
     Args:
-        payment_index: Row number of the payment in payments.csv (0 is the first payment).
+        payment_index: Row index of the payment in payments.csv, counting from 0.
     """
     return tools.matching_rules(tools.payments.iloc[payment_index])["ID"].tolist()
 
@@ -37,7 +41,11 @@ Data files are in data/context/:
 - merchant_data.json: one row per shop: merchant, account_type,
   merchant_category_code, capture_delay.
 - fees.json: 1000 fee rules. fee = fixed_amount + rate * amount / 10000.
-For fee questions, use the tools fees_for_payment and rules_for_payment.
+For fee questions, write Python code that calls fees_for_payment or rules_for_payment.
+Payment numbers are row indexes counting from 0: payment 2 means row index 2.
+Example code: fees = fees_for_payment(payment_index=2) then final_answer(fees)
+Pass the tool result to final_answer exactly as it is. Do not rebuild or rename it.
+Always reply with a Python code block. Never use function calling.
 If no fee rule applies, answer 'Not Applicable'. Never invent a number.
 Give a short final answer."""
 
@@ -46,13 +54,14 @@ model = OpenAIServerModel(
     api_base="https://api.groq.com/openai/v1",
     api_key=os.environ["GROQ_API_KEY"],
     client_kwargs={"max_retries": 10},
+    temperature=0,
 )
 
 agent = CodeAgent(
     tools=[fees_for_payment, rules_for_payment],
     model=model,
     additional_authorized_imports=["pandas"],
-    max_steps=6,
+    max_steps=10,
 )
 
 questions = [
@@ -60,12 +69,13 @@ questions = [
     "What percentage of payments have a fraudulent dispute? Round to 2 decimals.",
     "Which merchant received the highest total eur_amount?",
     "Which card_scheme is used most often?",
-    "Which fee rules apply to payment number 2, and what is the fee for each?",
+    "Which fee rules apply to the payment at row index 2, and what is the fee for each?",
 ]
 
-for q in questions:
-    answer = agent.run(DATA_GUIDE + "\n\nQuestion: " + q)
-    print("QUESTION:", q)
-    print("ANSWER:", answer)
-    print("-" * 40)
-    time.sleep(30)
+if __name__ == "__main__":
+    for q in questions:
+        answer = agent.run(DATA_GUIDE + "\n\nQuestion: " + q)
+        print("QUESTION:", q)
+        print("ANSWER:", answer)
+        print("-" * 40)
+        time.sleep(30)
