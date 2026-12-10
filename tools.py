@@ -10,6 +10,13 @@ def fee(fixed_amount, rate, amount):
 
 def get_shop(name):
     return shops[shops["merchant"]==name].iloc[0]
+
+def fits(rule_list, value):
+    if not isinstance(rule_list, list) or len(rule_list) == 0:
+        return True
+    return value in rule_list
+
+
 def matching_rules(payment):
     shop = get_shop(payment["merchant"])
     r = fees
@@ -24,7 +31,17 @@ def matching_rules(payment):
     domestic = payment["issuing_country"] == payment["acquirer_country"]
     r = r[r["intracountry"].isna() | (r["intracountry"] == domestic)]
 
+    # 4. rule allows this payment's ACI
+    r = r[r["aci"].apply(lambda x: fits(x, payment["aci"]))]
+
+    # 5. rule allows this shop's type
+    r = r[r["account_type"].apply(lambda x: fits(x, shop["account_type"]))]
+
+    # 6. rule allows this shop's category
+    r = r[r["merchant_category_code"].apply(lambda x: fits(x,shop["merchant_category_code"]))]
+
     return r
+ 
 
 print(fee(0.1, 19, 100))
 print(get_shop("Crossfit_Hanna"))
