@@ -95,15 +95,14 @@ def matching_rules(payment):
 
     return r
 
+def payment_fees(payment):
+    rules = matching_rules(payment)
+    result = {}
+    for _, rule in rules.iterrows():
+        result[rule["ID"]] = round(fee(rule["fixed_amount"], rule["rate"], payment["eur_amount"]), 2)
+    return result
 
-print(fee(0.1, 19, 100))
-print(get_shop("Crossfit_Hanna"))
-print(len(matching_rules(payments.iloc[0])))
-print(delay_group("1"))
-print(delay_group("7"))
-print(delay_group("manual"))
-print(month_of(12), month_of(40), month_of(365))
-print(monthly_stats("Crossfit_Hanna", 1))
-print(in_range("100k-1m", 431222))
-print(in_range("<100k", 431222))
-print(in_range(">8.3%", 9.88))
+if __name__ == "__main__":
+    print(fee(0.1, 19, 100))
+    print(len(matching_rules(payments.iloc[0])))
+    print(payment_fees(payments.iloc[2]))
