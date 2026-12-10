@@ -44,7 +44,8 @@ Data files are in data/context/:
 For fee questions, write Python code that calls fees_for_payment or rules_for_payment.
 Payment numbers are row indexes counting from 0: payment 2 means row index 2.
 Example code: fees = fees_for_payment(payment_index=2) then final_answer(fees)
-Pass the tool result to final_answer exactly as it is. Do not rebuild or rename it.
+If a tool returns an empty list [], call final_answer('Not Applicable').
+Otherwise pass the tool result to final_answer exactly as it is.
 Always reply with a Python code block. Never use function calling.
 If no fee rule applies, answer 'Not Applicable'. Never invent a number.
 Give a short final answer."""
