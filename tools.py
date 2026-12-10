@@ -42,6 +42,25 @@ def monthly_stats(merchant, month):
     fraud_pct = fraud_volume / volume * 100
     return volume, fraud_pct
 
+def to_number(text):
+    text = text.replace("%", "")
+    if text.endswith("k"):
+        return float(text[:-1]) * 1000
+    if text.endswith("m"):
+        return float(text[:-1]) * 1000000
+    return float(text)
+
+
+def in_range(rule_text, value):
+    if pd.isna(rule_text):
+        return True
+    if rule_text.startswith("<"):
+        return value < to_number(rule_text[1:])
+    if rule_text.startswith(">"):
+        return value > to_number(rule_text[1:])
+    low, high = rule_text.split("-")
+    return to_number(low) <= value <= to_number(high)
+
 def matching_rules(payment):
     shop = get_shop(payment["merchant"])
     r = fees
@@ -57,18 +76,25 @@ def matching_rules(payment):
     r = r[r["intracountry"].isna() | (r["intracountry"] == domestic)]
 
     # 4. rule allows this payment's ACI
-    r = r[r["aci"].apply(lambda x: fits(x, payment["aci"]))]
+    r = r[r["aci"].apply(lambda x: fits(x, payment["aci"])).astype(bool)]
 
     # 5. rule allows this shop's type
-    r = r[r["account_type"].apply(lambda x: fits(x, shop["account_type"]))]
+    r = r[r["account_type"].apply(lambda x: fits(x, shop["account_type"])).astype(bool)]
 
     # 6. rule allows this shop's category
-    r = r[r["merchant_category_code"].apply(lambda x: fits(x,shop["merchant_category_code"]))]
+    r = r[r["merchant_category_code"].apply(lambda x: fits(x, shop["merchant_category_code"])).astype(bool)]
 
     # 7. rule allows this shop's capture delay
     r = r[r["capture_delay"].isna() | (r["capture_delay"] == delay_group(shop["capture_delay"]))]
+
+    # 8 and 9. the shop's monthly volume and fraud level
+    month = month_of(payment["day_of_year"])
+    volume, fraud_pct = monthly_stats(payment["merchant"], month)
+    r = r[r["monthly_volume"].apply(lambda x: in_range(x, volume)).astype(bool)]
+    r = r[r["monthly_fraud_level"].apply(lambda x: in_range(x, fraud_pct)).astype(bool)]
+
     return r
- 
+
 
 print(fee(0.1, 19, 100))
 print(get_shop("Crossfit_Hanna"))
@@ -78,3 +104,6 @@ print(delay_group("7"))
 print(delay_group("manual"))
 print(month_of(12), month_of(40), month_of(365))
 print(monthly_stats("Crossfit_Hanna", 1))
+print(in_range("100k-1m", 431222))
+print(in_range("<100k", 431222))
+print(in_range(">8.3%", 9.88))
