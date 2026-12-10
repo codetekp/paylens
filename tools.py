@@ -26,6 +26,22 @@ def delay_group(value):
         return  "3-5"
     return ">5"
 
+def month_of(day):
+    ends = [31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365]
+    for i in range(12):
+        if day <= ends[i]:
+            return i + 1
+
+
+payments["month"] = payments["day_of_year"].apply(month_of)
+
+def monthly_stats(merchant, month):
+    m = payments[(payments["merchant"] == merchant) & (payments["month"] == month)]
+    volume = m["eur_amount"].sum()
+    fraud_volume = m[m["has_fraudulent_dispute"]]["eur_amount"].sum()
+    fraud_pct = fraud_volume / volume * 100
+    return volume, fraud_pct
+
 def matching_rules(payment):
     shop = get_shop(payment["merchant"])
     r = fees
@@ -60,3 +76,5 @@ print(len(matching_rules(payments.iloc[0])))
 print(delay_group("1"))
 print(delay_group("7"))
 print(delay_group("manual"))
+print(month_of(12), month_of(40), month_of(365))
+print(monthly_stats("Crossfit_Hanna", 1))
