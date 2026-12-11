@@ -96,10 +96,12 @@ def ask(question):
         except Exception as e:
             print("Attempt", attempt + 1, "failed:", e)
             time.sleep(10)
-    if answer is None or answer == [] or answer == "":
-        answer = "Not Applicable"
     if isinstance(answer, np.generic):
         answer = answer.item()
+    if isinstance(answer, np.ndarray):
+        answer = answer.tolist()
+    if answer is None or answer == "" or (isinstance(answer, list) and len(answer) == 0):
+        answer = "Not Applicable"
     if not isinstance(answer, (str, int, float, bool, list, dict)):
         answer = str(answer)
     return answer
