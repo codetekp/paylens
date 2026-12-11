@@ -1,5 +1,7 @@
 import os
 import time
+from typing import Optional
+
 import numpy as np
 from dotenv import load_dotenv
 from smolagents import CodeAgent, OpenAIServerModel, tool
@@ -12,8 +14,8 @@ load_dotenv()
 
 @tool
 def fees_for_payment(payment_index: int) -> list:
-    """Returns one item per matching fee rule, like [{'rule_id': 572, 'fee_eur': 0.12}].
-    An empty list means no rule applies, so the answer is 'Not Applicable'.
+    """Returns one item per matching fee rule for one payment, like [{'rule_id': 572, 'fee_eur': 0.12}].
+    An empty list means no rule applies.
 
     Args:
         payment_index: Row index of the payment in payments.csv, counting from 0.
@@ -38,8 +40,7 @@ def rules_for_payment(payment_index: int) -> list:
 @tool
 def read_manual(question: str) -> str:
     """Searches the merchant manual and returns the 3 most relevant sections as text.
-    Use it for questions about rules, definitions or advice, for example what an ACI
-    or account type means, or how a merchant can reduce fees.
+    Use it for questions about rules, definitions or advice.
 
     Args:
         question: The topic or question to look up in the manual.
@@ -47,29 +48,136 @@ def read_manual(question: str) -> str:
     return "\n\n---\n\n".join(rag.search_manual(question, k=3))
 
 
+@tool
+def fee_ids_for_merchant(merchant: str, first_day: int, last_day: int) -> list:
+    """Returns the sorted IDs of all fee rules that apply to a merchant's payments between two days of 2023.
+
+    Args:
+        merchant: Merchant name, for example 'Belles_cookbook_store'.
+        first_day: First day_of_year to include (1 = 1 January).
+        last_day: Last day_of_year to include (365 = 31 December).
+    """
+    return tools.fee_ids_for_merchant(merchant, first_day, last_day)
+
+
+@tool
+def find_fee_rules(card_scheme: Optional[str] = None, is_credit: Optional[bool] = None,
+                   account_type: Optional[str] = None, mcc: Optional[int] = None,
+                   aci: Optional[str] = None) -> list:
+    """Returns the IDs of fee rules that apply to the given conditions. Leave a condition out to
+    ignore it. A rule with an empty value for a condition applies to every value.
+
+    Args:
+        card_scheme: Card scheme, for example 'GlobalCard'.
+        is_credit: True for credit transactions, False for debit.
+        account_type: Account type letter, for example 'R' or 'H'.
+        mcc: Merchant category code number, for example 5812.
+        aci: Authorization Characteristics Indicator letter, A to G.
+    """
+    return tools.find_rule_ids(card_scheme, is_credit, account_type, mcc, aci)
+
+
+@tool
+def average_fee(amount: float, card_scheme: Optional[str] = None, is_credit: Optional[bool] = None,
+                account_type: Optional[str] = None, mcc: Optional[int] = None,
+                aci: Optional[str] = None) -> float:
+    """Returns the average fee in euros (6 decimals) over all fee rules that apply to the given
+    conditions, for a transaction of the given amount. Returns None if no rule applies.
+
+    Args:
+        amount: Transaction value in euros.
+        card_scheme: Card scheme, for example 'GlobalCard'.
+        is_credit: True for credit transactions, False for debit.
+        account_type: Account type letter, for example 'R' or 'H'.
+        mcc: Merchant category code number, for example 5812. Use mcc_code to find it.
+        aci: Authorization Characteristics Indicator letter, A to G.
+    """
+    return tools.average_fee(amount, card_scheme, is_credit, account_type, mcc, aci)
+
+
+@tool
+def mcc_code(description: str) -> int:
+    """Returns the merchant category code number for an MCC description, or None if not found.
+
+    Args:
+        description: MCC description, for example 'Eating Places and Restaurants'.
+    """
+    return tools.mcc_code(description)
+
+
+@tool
+def fee_delta(merchant: str, first_day: int, last_day: int, rule_id: int, new_rate: float) -> float:
+    """Returns how much more (positive) or less (negative) a merchant would pay in fees between
+    two days of 2023 if the rate (relative fee) of one fee rule changed to new_rate.
+
+    Args:
+        merchant: Merchant name, for example 'Belles_cookbook_store'.
+        first_day: First day_of_year to include.
+        last_day: Last day_of_year to include.
+        rule_id: ID of the fee rule whose rate changes.
+        new_rate: The new rate (relative fee) for that rule.
+    """
+    return tools.fee_delta(merchant, first_day, last_day, rule_id, new_rate)
+
+
+@tool
+def aci_what_if(merchant: str, first_day: int, last_day: int, new_aci: str) -> float:
+    """Returns the total fees in euros (2 decimals) of a merchant's fraudulent payments between two
+    days of 2023 if those payments used the given ACI instead. Call it for each ACI from A to G
+    and pick the lowest.
+
+    Args:
+        merchant: Merchant name, for example 'Belles_cookbook_store'.
+        first_day: First day_of_year to include.
+        last_day: Last day_of_year to include.
+        new_aci: The ACI letter to test, A to G.
+    """
+    return tools.aci_what_if(merchant, first_day, last_day, new_aci)
+
+
+@tool
+def fraud_rate_by(column: str) -> dict:
+    """Returns the fraud rate in % for each value of a payments.csv column, highest first.
+    Fraud rate = fraudulent volume in euros / total volume in euros, as the manual defines it.
+
+    Args:
+        column: Column to group by, for example 'ip_country' or 'issuing_country'.
+    """
+    return tools.fraud_rate_by(column)
+
+
 DATA_GUIDE = """You are PayLens, a payments data analyst.
 Data files are in data/context/:
-- payments.csv: one row per payment. Useful columns: merchant, card_scheme,
-  eur_amount, is_credit, aci, issuing_country, acquirer_country,
-  day_of_year (all in 2023), has_fraudulent_dispute, is_refused_by_adyen.
-- merchant_data.json: one row per shop: merchant, account_type,
-  merchant_category_code, capture_delay.
-- fees.json: 1000 fee rules. fee = fixed_amount + rate * amount / 10000.
-For fee questions, write Python code that calls fees_for_payment or rules_for_payment.
-Payment numbers are row indexes counting from 0: payment 2 means row index 2.
-Example code: fees = fees_for_payment(payment_index=2) then final_answer(fees)
-If a tool returns an empty list [], call final_answer('Not Applicable').
-Otherwise pass the tool result to final_answer exactly as it is.
+- payments.csv: one row per payment. Columns include merchant, card_scheme, eur_amount,
+  is_credit, aci, ip_country, issuing_country, acquirer_country, day_of_year (all in 2023),
+  has_fraudulent_dispute, is_refused_by_adyen.
+- merchant_data.json: one row per shop: merchant, account_type, merchant_category_code, capture_delay.
+- fees.json: 1000 fee rules with column ID. fee = fixed_amount + rate * amount / 10000.
+  In a rule, an empty list or empty value means the rule applies to all values.
+- merchant_category_codes.csv: MCC codes and their descriptions.
+
+Always prefer the tools over writing your own logic:
+- Fee rule IDs for conditions (card scheme, credit, account type, MCC, ACI): find_fee_rules.
+- Average fee for an amount under conditions: average_fee. Turn an MCC description into a code with mcc_code first.
+- Fee rule IDs for a merchant over a period: fee_ids_for_merchant.
+- Change in fees if a rule's rate changed: fee_delta.
+- Cheapest ACI for a merchant's fraudulent payments: call aci_what_if for each ACI A to G, pick the lowest, answer as ACI:cost.
+- Fraud rates: fraud_rate_by. Fraud rate means fraudulent volume in euros divided by total volume, not a count.
+- Fees for one payment: fees_for_payment or rules_for_payment. Payment numbers are row indexes counting from 0.
+Days are day_of_year in 2023: January = 1-31, February = 32-59, March = 60-90, April = 91-120,
+May = 121-151, June = 152-181, July = 182-212, August = 213-243, September = 244-273,
+October = 274-304, November = 305-334, December = 335-365.
+
 For questions about rules, definitions or advice:
 1. Call read_manual and print the result. Do not call final_answer in that same step.
-2. If the text points to another section, call read_manual again with that section's title.
-   Use read_manual at most 3 times per question.
-3. Then write a short answer (1-2 sentences) in your own words, using only that text.
-Never return the manual text itself as the answer.
+2. If the text points to another section, call read_manual again (at most 3 times per question).
+3. Then answer in 1-2 sentences in your own words, using only that text.
+If a question asks about something that neither the data nor the manual defines (for example fines
+or penalties), answer 'Not Applicable'.
+Never invent a number. If a tool returns an empty list or None, answer 'Not Applicable'.
+Follow the 'Answer format' in the question exactly.
 Every step must contain real Python code between <code> and </code> tags.
-Never use function calling.
-If no fee rule applies, answer 'Not Applicable'. Never invent a number.
-Give a short final answer."""
+Never use function calling."""
 
 model = OpenAIServerModel(
     model_id="openai/gpt-oss-120b",
@@ -80,7 +188,8 @@ model = OpenAIServerModel(
 )
 
 agent = CodeAgent(
-    tools=[fees_for_payment, rules_for_payment, read_manual],
+    tools=[fees_for_payment, rules_for_payment, read_manual, fee_ids_for_merchant,
+           find_fee_rules, average_fee, mcc_code, fee_delta, aci_what_if, fraud_rate_by],
     model=model,
     additional_authorized_imports=["pandas"],
     max_steps=10,

@@ -1,0 +1,3 @@
+task_id,level,expected,got,correct
+1871,hard,-0.94810300000017,69.75604200000001,False
+2697,hard,E:13.57,SwiftCharge:0.0,False
