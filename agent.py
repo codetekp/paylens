@@ -1,5 +1,6 @@
 import os
 import time
+import numpy as np
 from dotenv import load_dotenv
 from smolagents import CodeAgent, OpenAIServerModel, tool
 
@@ -85,6 +86,25 @@ agent = CodeAgent(
     max_steps=10,
 )
 
+
+def ask(question):
+    answer = "FAILED"
+    for attempt in range(3):
+        try:
+            answer = agent.run(DATA_GUIDE + "\n\nQuestion: " + question)
+            break
+        except Exception as e:
+            print("Attempt", attempt + 1, "failed:", e)
+            time.sleep(10)
+    if answer is None or answer == [] or answer == "":
+        answer = "Not Applicable"
+    if isinstance(answer, np.generic):
+        answer = answer.item()
+    if not isinstance(answer, (str, int, float, bool, list, dict)):
+        answer = str(answer)
+    return answer
+
+
 questions = [
     "How many payments are there in total?",
     "What percentage of payments have a fraudulent dispute? Round to 2 decimals.",
@@ -95,8 +115,7 @@ questions = [
 
 if __name__ == "__main__":
     for q in questions:
-        answer = agent.run(DATA_GUIDE + "\n\nQuestion: " + q)
         print("QUESTION:", q)
-        print("ANSWER:", answer)
+        print("ANSWER:", ask(q))
         print("-" * 40)
         time.sleep(30)
