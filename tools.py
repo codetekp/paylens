@@ -113,6 +113,38 @@ def fee_ids_for_merchant(merchant, first_day, last_day):
         for rule_id in matching_rules(payment)["ID"]:
             ids.add(int(rule_id))
     return sorted(ids)
+mccs = pd.read_csv("data/context/merchant_category_codes.csv")
+
+
+def mcc_code(description):
+    row = mccs[mccs["description"] == description]
+    if len(row) == 0:
+        return None
+    return int(row.iloc[0]["mcc"])
+
+
+def find_rule_ids(card_scheme=None, is_credit=None, account_type=None, mcc=None, aci=None):
+    r = fees
+    if card_scheme is not None:
+        r = r[r["card_scheme"] == card_scheme]
+    if is_credit is not None:
+        r = r[r["is_credit"].isna() | (r["is_credit"] == is_credit)]
+    if account_type is not None:
+        r = r[r["account_type"].apply(lambda x: fits(x, account_type)).astype(bool)]
+    if mcc is not None:
+        r = r[r["merchant_category_code"].apply(lambda x: fits(x, mcc)).astype(bool)]
+    if aci is not None:
+        r = r[r["aci"].apply(lambda x: fits(x, aci)).astype(bool)]
+    return r["ID"].tolist()
+
+
+def average_fee(amount, card_scheme=None, is_credit=None, account_type=None, mcc=None, aci=None):
+    ids = find_rule_ids(card_scheme, is_credit, account_type, mcc, aci)
+    if len(ids) == 0:
+        return None
+    r = fees[fees["ID"].isin(ids)]
+    return round((r["fixed_amount"] + r["rate"] * amount / 10000).mean(), 6)
+
 if __name__ == "__main__":
     print(fee(0.1, 19, 100))
     print(len(matching_rules(payments.iloc[0])))
