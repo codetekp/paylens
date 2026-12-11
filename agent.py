@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from smolagents import CodeAgent, OpenAIServerModel, tool
 
 import tools
+import rag
 
 load_dotenv()
 
@@ -33,6 +34,18 @@ def rules_for_payment(payment_index: int) -> list:
     return tools.matching_rules(tools.payments.iloc[payment_index])["ID"].tolist()
 
 
+@tool
+def read_manual(question: str) -> str:
+    """Searches the merchant manual and returns the 3 most relevant sections as text.
+    Use it for questions about rules, definitions or advice, for example what an ACI
+    or account type means, or how a merchant can reduce fees.
+
+    Args:
+        question: The topic or question to look up in the manual.
+    """
+    return "\n\n---\n\n".join(rag.search_manual(question, k=3))
+
+
 DATA_GUIDE = """You are PayLens, a payments data analyst.
 Data files are in data/context/:
 - payments.csv: one row per payment. Useful columns: merchant, card_scheme,
@@ -46,7 +59,14 @@ Payment numbers are row indexes counting from 0: payment 2 means row index 2.
 Example code: fees = fees_for_payment(payment_index=2) then final_answer(fees)
 If a tool returns an empty list [], call final_answer('Not Applicable').
 Otherwise pass the tool result to final_answer exactly as it is.
-Always reply with a Python code block. Never use function calling.
+For questions about rules, definitions or advice:
+1. Call read_manual and print the result. Do not call final_answer in that same step.
+2. If the text points to another section, call read_manual again with that section's title.
+   Use read_manual at most 3 times per question.
+3. Then write a short answer (1-2 sentences) in your own words, using only that text.
+Never return the manual text itself as the answer.
+Every step must contain real Python code between <code> and </code> tags.
+Never use function calling.
 If no fee rule applies, answer 'Not Applicable'. Never invent a number.
 Give a short final answer."""
 
@@ -59,7 +79,7 @@ model = OpenAIServerModel(
 )
 
 agent = CodeAgent(
-    tools=[fees_for_payment, rules_for_payment],
+    tools=[fees_for_payment, rules_for_payment, read_manual],
     model=model,
     additional_authorized_imports=["pandas"],
     max_steps=10,
