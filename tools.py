@@ -102,6 +102,17 @@ def payment_fees(payment):
         result[rule["ID"]] = round(fee(rule["fixed_amount"], rule["rate"], payment["eur_amount"]), 2)
     return result
 
+def fee_ids_for_merchant(merchant, first_day, last_day):
+    p = payments[(payments["merchant"] == merchant)
+                 & (payments["day_of_year"] >= first_day)
+                 & (payments["day_of_year"] <= last_day)]
+    p = p.drop_duplicates(subset=["card_scheme", "is_credit", "aci",
+                                  "issuing_country", "acquirer_country", "month"])
+    ids = set()
+    for _, payment in p.iterrows():
+        for rule_id in matching_rules(payment)["ID"]:
+            ids.add(int(rule_id))
+    return sorted(ids)
 if __name__ == "__main__":
     print(fee(0.1, 19, 100))
     print(len(matching_rules(payments.iloc[0])))
