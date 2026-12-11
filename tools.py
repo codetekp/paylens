@@ -145,6 +145,38 @@ def average_fee(amount, card_scheme=None, is_credit=None, account_type=None, mcc
     r = fees[fees["ID"].isin(ids)]
     return round((r["fixed_amount"] + r["rate"] * amount / 10000).mean(), 6)
 
+GROUP_COLS = ["card_scheme", "is_credit", "aci", "issuing_country", "acquirer_country", "month"]
+
+
+def merchant_payments(merchant, first_day, last_day):
+    return payments[(payments["merchant"] == merchant)
+                    & (payments["day_of_year"] >= first_day)
+                    & (payments["day_of_year"] <= last_day)]
+
+
+def fee_delta(merchant, first_day, last_day, rule_id, new_rate):
+    p = merchant_payments(merchant, first_day, last_day)
+    old_rate = fees[fees["ID"] == rule_id].iloc[0]["rate"]
+    affected_amount = 0.0
+    for _, group in p.groupby(GROUP_COLS):
+        if rule_id in matching_rules(group.iloc[0])["ID"].values:
+            affected_amount += group["eur_amount"].sum()
+    return (new_rate - old_rate) * affected_amount / 10000
+
+
+def aci_what_if(merchant, first_day, last_day, new_aci):
+    p = merchant_payments(merchant, first_day, last_day)
+    p = p[p["has_fraudulent_dispute"]]
+    total = 0.0
+    for _, group in p.groupby(GROUP_COLS):
+        payment = group.iloc[0].copy()
+        payment["aci"] = new_aci
+        r = matching_rules(payment)
+        if len(r) == 0:
+            continue
+        total += len(group) * r["fixed_amount"].mean() + r["rate"].mean() * group["eur_amount"].sum() / 10000
+    return round(total, 2)
+
 if __name__ == "__main__":
     print(fee(0.1, 19, 100))
     print(len(matching_rules(payments.iloc[0])))
