@@ -61,12 +61,12 @@ numbers within 1e-6, lists compared as sets, text exact (case-insensitive).
 | 70 | easy | ❌ | ❌ |
 | 1273 | hard | ❌ | ✅ |
 | 1305 | hard | ❌ | ✅ |
-| 1464 | hard | ❌ | pending |
-| 1681 | hard | ✅ | pending |
-| 1753 | hard | ✅ | pending |
-| 1871 | hard | ❌ | pending |
-| 2697 | hard | ❌ | pending |
-| **Total** | | **3/10** | **4/5 so far** |
+| 1464 | hard | ❌ | ✅ |
+| 1681 | hard | ✅ | ✅ |
+| 1753 | hard | ✅ | ✅ |
+| 1871 | hard | ❌ | ✅ |
+| 2697 | hard | ❌ | ❌ right ACI, different cost |
+| **Total** | | **3/10** | **8/10** |
 
 **Tool verification (no LLM):** fee IDs for tasks 1681 (10/10), 1753 (34/34) and 1464 (416/416);
 average fees for 1273 and 1305; fee delta for 1871 and fraud ranking for 49 all match the official answers.
@@ -79,6 +79,7 @@ for three manual questions from about 56,000 to about 17,600 (3x), with every an
   DABstep's 450 hidden tasks.
 - Task 2697: PayLens picks the same ACI as DABstep (E) but computes a different cost (41.66 vs 13.57);
   DABstep does not document how to combine fees when several rules match one payment.
+- Task 70: the agent answers "yes" about a high-fraud fine, but neither the data nor the manual defines a fine, so the official answer is "Not Applicable". Prompt rules alone did not stop this over-reach.
 - Groq's free tier (8,000 tokens/minute, 200,000/day) limits how often the eval can run.
 
 ## Project structure

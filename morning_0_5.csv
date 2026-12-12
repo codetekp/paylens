@@ -1,0 +1,6 @@
+task_id,level,expected,got,correct
+5,easy,NL,NL,True
+49,easy,B. BE,B. BE,True
+70,easy,Not Applicable,yes,False
+1273,hard,0.120132,0.120132,True
+1305,hard,0.123217,0.123217,True
