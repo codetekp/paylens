@@ -64,12 +64,13 @@ def fee_ids_for_merchant(merchant: str, first_day: int, last_day: int) -> list:
 def find_fee_rules(card_scheme: Optional[str] = None, is_credit: Optional[bool] = None,
                    account_type: Optional[str] = None, mcc: Optional[int] = None,
                    aci: Optional[str] = None) -> list:
-    """Returns the IDs of fee rules that apply to the given conditions. Leave a condition out to
-    ignore it. A rule with an empty value for a condition applies to every value.
+    """Returns the IDs of fee rules that apply to the given conditions.
+    Pass ONLY the conditions the question states; leave every other condition out.
+    A rule with an empty value for a condition applies to every value.
 
     Args:
         card_scheme: Card scheme, for example 'GlobalCard'.
-        is_credit: True for credit transactions, False for debit.
+        is_credit: True for credit, False for debit. Leave out unless the question says credit or debit.
         account_type: Account type letter, for example 'R' or 'H'.
         mcc: Merchant category code number, for example 5812.
         aci: Authorization Characteristics Indicator letter, A to G.
@@ -83,11 +84,12 @@ def average_fee(amount: float, card_scheme: Optional[str] = None, is_credit: Opt
                 aci: Optional[str] = None) -> float:
     """Returns the average fee in euros (6 decimals) over all fee rules that apply to the given
     conditions, for a transaction of the given amount. Returns None if no rule applies.
+    Pass ONLY the conditions the question states; leave every other condition out.
 
     Args:
         amount: Transaction value in euros.
         card_scheme: Card scheme, for example 'GlobalCard'.
-        is_credit: True for credit transactions, False for debit.
+        is_credit: True for credit, False for debit. Leave out unless the question says credit or debit.
         account_type: Account type letter, for example 'R' or 'H'.
         mcc: Merchant category code number, for example 5812. Use mcc_code to find it.
         aci: Authorization Characteristics Indicator letter, A to G.
@@ -164,6 +166,8 @@ Always prefer the tools over writing your own logic:
 - Cheapest ACI for a merchant's fraudulent payments: call aci_what_if for each ACI A to G, pick the lowest, answer as ACI:cost.
 - Fraud rates: fraud_rate_by. Fraud rate means fraudulent volume in euros divided by total volume, not a count.
 - Fees for one payment: fees_for_payment or rules_for_payment. Payment numbers are row indexes counting from 0.
+When you call a tool, pass ONLY the conditions the question states. Leave every other condition out:
+never pass empty values, and never add a condition (such as is_credit) the question does not mention.
 Days are day_of_year in 2023: January = 1-31, February = 32-59, March = 60-90, April = 91-120,
 May = 121-151, June = 152-181, July = 182-212, August = 213-243, September = 244-273,
 October = 274-304, November = 305-334, December = 335-365.
@@ -176,7 +180,7 @@ If a question asks about something that neither the data nor the manual defines 
 or penalties), answer 'Not Applicable'.
 Never invent a number. If a tool returns an empty list or None, answer 'Not Applicable'.
 Follow the 'Answer format' in the question exactly.
-Every step must contain real Python code between <code> and </code> tags.
+Every step must contain real Python code in a ```python code block.
 Never use function calling."""
 
 model = OpenAIServerModel(
@@ -193,6 +197,7 @@ agent = CodeAgent(
     model=model,
     additional_authorized_imports=["pandas"],
     max_steps=10,
+    code_block_tags="markdown",
 )
 
 
