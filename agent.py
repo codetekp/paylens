@@ -181,6 +181,8 @@ or penalties), answer 'Not Applicable'.
 Never invent a number. If a tool returns an empty list or None, answer 'Not Applicable'.
 Follow the 'Answer format' in the question exactly.
 Every step must contain real Python code in a ```python code block.
+To give your answer, call final_answer(...) inside that code block. Never write the answer as plain text.
+For list answers, pass the list from the tool straight to final_answer, for example: ids = find_fee_rules(...) then final_answer(ids). Never type a list yourself.
 Never use function calling."""
 
 model = OpenAIServerModel(
@@ -196,7 +198,7 @@ agent = CodeAgent(
            find_fee_rules, average_fee, mcc_code, fee_delta, aci_what_if, fraud_rate_by],
     model=model,
     additional_authorized_imports=["pandas"],
-    max_steps=10,
+    max_steps=8,
     code_block_tags="markdown",
 )
 
