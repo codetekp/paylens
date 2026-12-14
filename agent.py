@@ -237,3 +237,21 @@ if __name__ == "__main__":
         print("ANSWER:", ask(q))
         print("-" * 40)
         time.sleep(30)
+
+
+def ask_with_stats(question):
+    start = time.time()
+    answer = ask(question)
+    seconds = round(time.time() - start, 1)
+    usage = agent.monitor.get_total_token_counts()
+    if isinstance(usage, dict):
+        tokens_in = usage.get("input", 0)
+        tokens_out = usage.get("output", 0)
+    else:
+        tokens_in = usage.input_tokens
+        tokens_out = usage.output_tokens
+    steps = 0
+    for s in agent.memory.steps:
+        if type(s).__name__ == "ActionStep":
+            steps += 1
+    return answer, seconds, tokens_in, tokens_out, steps

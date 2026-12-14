@@ -1,0 +1,6 @@
+task_id,source,level,expected,got,correct,seconds,tokens_in,tokens_out,steps,cost_usd
+5,official,easy,NL,NL,True,1.9,3801,255,1,0.001435
+49,official,easy,B. BE,B. BE,True,11.4,8226,796,2,0.00328
+70,official,easy,Not Applicable,Not Applicable,True,19.9,12758,1254,3,0.0051
+1273,official,hard,0.120132,0.120132,True,2.0,3825,256,1,0.001444
+1305,official,hard,0.123217,0.123217,True,1.4,3845,267,1,0.001458

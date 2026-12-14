@@ -1,0 +1,6 @@
+task_id,source,level,expected,got,correct,seconds,tokens_in,tokens_out,steps,cost_usd
+9012,ours,hard,10.25,Not Applicable,False,1.9,3823,444,1,0.001577
+9013,ours,hard,0.634587,0.634587,True,0.9,3825,152,1,0.00137
+9014,ours,hard,0.176331,0.176331,True,0.9,3826,242,1,0.001434
+9015,ours,hard,812,812,True,1.1,3800,253,1,0.001434
+9016,ours,hard,Not Applicable,Not Applicable,True,1.9,3821,206,1,0.001407

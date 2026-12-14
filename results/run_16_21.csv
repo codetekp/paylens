@@ -1,0 +1,6 @@
+task_id,source,level,expected,got,correct,seconds,tokens_in,tokens_out,steps,cost_usd
+9007,ours,easy,BE,BE,True,1.8,3801,211,1,0.001404
+9008,ours,easy,7993,7993,True,61.0,14599,934,3,0.005481
+9009,ours,easy,D,Not Applicable,False,1.8,3799,273,1,0.001448
+9010,ours,hard,Rafa_AI,Rafa_AI,True,91.5,25690,1600,6,0.009614
+9011,ours,hard,10,10,True,2.8,3814,532,1,0.001636
