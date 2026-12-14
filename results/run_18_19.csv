@@ -1,0 +1,2 @@
+task_id,source,level,expected,got,correct,seconds,tokens_in,tokens_out,steps,cost_usd
+9009,ours,easy,D,D,True,0.9,4052,116,1,0.00142

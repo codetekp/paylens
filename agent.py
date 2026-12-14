@@ -148,6 +148,30 @@ def fraud_rate_by(column: str) -> dict:
     return tools.fraud_rate_by(column)
 
 
+@tool
+def shop_info(merchant: str) -> dict:
+    """Returns one shop's details from merchant_data.json: account_type, merchant_category_code,
+    capture_delay and the other columns. Returns None if the shop does not exist.
+
+    Args:
+        merchant: Merchant name, for example 'Rafa_AI'.
+    """
+    return tools.shop_info(merchant)
+
+
+@tool
+def fraud_rate_for(merchant: str, first_day: int, last_day: int) -> float:
+    """Returns one merchant's fraud rate in % (fraudulent volume in euros / total volume) between
+    two days of 2023. Returns None if the merchant has no payments in that period.
+
+    Args:
+        merchant: Merchant name, for example 'Belles_cookbook_store'.
+        first_day: First day_of_year to include (1 = 1 January).
+        last_day: Last day_of_year to include.
+    """
+    return tools.fraud_rate_for(merchant, first_day, last_day)
+
+
 DATA_GUIDE = """You are PayLens, a payments data analyst.
 Data files are in data/context/:
 - payments.csv: one row per payment. Columns include merchant, card_scheme, eur_amount,
@@ -165,6 +189,8 @@ Always prefer the tools over writing your own logic:
 - Change in fees if a rule's rate changed: fee_delta.
 - Cheapest ACI for a merchant's fraudulent payments: call aci_what_if for each ACI A to G, pick the lowest, answer as ACI:cost.
 - Fraud rates: fraud_rate_by. Fraud rate means fraudulent volume in euros divided by total volume, not a count.
+- A shop's details (account type, MCC, capture delay): shop_info.
+- Fraud rate of one merchant over a period of days: fraud_rate_for.
 - Fees for one payment: fees_for_payment or rules_for_payment. Payment numbers are row indexes counting from 0.
 When you call a tool, pass ONLY the conditions the question states. Leave every other condition out:
 never pass empty values, and never add a condition (such as is_credit) the question does not mention.
@@ -178,6 +204,8 @@ For questions about rules, definitions or advice:
 3. Then answer in 1-2 sentences in your own words, using only that text.
 If a question asks about something that neither the data nor the manual defines (for example fines
 or penalties), answer 'Not Applicable'.
+If no tool fits the question, load the files in data/context/ with pandas and compute the answer yourself.
+Answer 'Not Applicable' only when the data and the manual really do not contain the answer.
 Never invent a number. If a tool returns an empty list or None, answer 'Not Applicable'.
 Follow the 'Answer format' in the question exactly.
 Every step must contain real Python code in a ```python code block.
@@ -195,7 +223,8 @@ model = OpenAIServerModel(
 
 agent = CodeAgent(
     tools=[fees_for_payment, rules_for_payment, read_manual, fee_ids_for_merchant,
-           find_fee_rules, average_fee, mcc_code, fee_delta, aci_what_if, fraud_rate_by],
+           find_fee_rules, average_fee, mcc_code, fee_delta, aci_what_if, fraud_rate_by,
+           shop_info, fraud_rate_for],
     model=model,
     additional_authorized_imports=["pandas"],
     max_steps=8,

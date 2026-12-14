@@ -182,6 +182,24 @@ def fraud_rate_by(column):
     total = payments.groupby(column)["eur_amount"].sum()
     rate = (fraud / total * 100).fillna(0).sort_values(ascending=False)
     return rate.round(4).to_dict()
+def shop_info(merchant):
+    rows = shops[shops["merchant"] == merchant]
+    if len(rows) == 0:
+        return None
+    info = {}
+    for key, value in rows.iloc[0].to_dict().items():
+        info[key] = value.item() if hasattr(value, "item") else value
+    return info
+
+
+def fraud_rate_for(merchant, first_day, last_day):
+    p = merchant_payments(merchant, first_day, last_day)
+    if len(p) == 0:
+        return None
+    rate = p.loc[p["has_fraudulent_dispute"], "eur_amount"].sum() / p["eur_amount"].sum() * 100
+    return round(float(rate), 4)
+
+
 if __name__ == "__main__":
     print(fee(0.1, 19, 100))
     print(len(matching_rules(payments.iloc[0])))
