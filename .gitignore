@@ -3,3 +3,6 @@ data/
 __pycache__/
 .env
 .env.*
+*:Zone.Identifier
+*_log_*.txt
+all_code.txt
