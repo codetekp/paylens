@@ -128,3 +128,18 @@ uvicorn app:app --port 8001                     # API docs at http://127.0.0.1:8
 
 DABstep benchmark and data by Adyen and Hugging Face (dataset licence CC-BY-4.0).
 Agent framework: smolagents by Hugging Face. Model served by Groq.
+
+## Eval v2 (14-15 Dec): 26 questions
+
+10 official DABstep dev tasks + 16 of our own in DABstep style (answers computed with separate pandas code; DABstep's other 450 answers are hidden). Fix 1 = shop_info + fraud_rate_for tools and a compute-it-yourself rule.
+
+| Measure | Before fix 1 | After fix 1 |
+| --- | --- | --- |
+| Accuracy (all 26) | 23/26 | 25/26 |
+| Accuracy (official) | 9/10 | 9/10 |
+| Accuracy (ours) | 14/16 | 16/16 |
+| Median latency (s) | 2.1 | 2.3 |
+| Slowest question (s) | 91.5 | 74.2 |
+| Avg tokens / question | 6032 | 6045 |
+| Avg steps | 1.38 | 1.38 |
+| Total cost (USD) | 0.0562 | 0.0549 |

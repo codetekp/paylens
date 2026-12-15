@@ -1,0 +1,7 @@
+task_id,source,level,expected,got,correct,seconds,tokens_in,tokens_out,steps,cost_usd
+9011,ours,hard,10,10,True,5.5,4067,533,1,0.001721
+9012,ours,hard,10.25,10.25,True,8.3,8210,403,2,0.002995
+9013,ours,hard,0.634587,0.634587,True,0.9,4078,147,1,0.00145
+9014,ours,hard,0.176331,0.176331,True,0.7,4079,181,1,0.001475
+9015,ours,hard,812,812,True,1.8,4053,199,1,0.001479
+9016,ours,hard,Not Applicable,Not Applicable,True,0.9,4074,251,1,0.001523

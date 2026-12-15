@@ -1,0 +1,6 @@
+task_id,source,level,expected,got,correct,seconds,tokens_in,tokens_out,steps,cost_usd
+9001,ours,easy,5,5,True,2.9,8164,377,2,0.002962
+9002,ours,easy,91.85,91.85,True,0.8,4062,168,1,0.00146
+9003,ours,easy,GlobalCard,GlobalCard,True,1.2,4058,178,1,0.001466
+9004,ours,easy,73.15,73.15,True,1.4,4058,296,1,0.001549
+9005,ours,easy,D,D,True,1.0,4055,234,1,0.001504
