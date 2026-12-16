@@ -1,145 +1,145 @@
-# PayLens — an AI payments analyst on Adyen's DABstep benchmark
+# PayLens: an AI payments analyst on Adyen's DABstep benchmark
 
 PayLens answers plain-English questions about card payments, fee rules and a merchant manual.
-The LLM plans and calls tools, deterministic Python does every money calculation, RAG finds the
-right manual pages, and an eval measures how often it is right.
+An LLM plans the work and writes small Python programs that call verified tools; the tools do
+every money calculation exactly, a search over the manual finds the right sections, a FastAPI
+endpoint serves it, and an evaluation measures accuracy, latency, tokens and cost.
 
-> Prototype built in December 2026 to learn agent design, RAG and evals. It runs on the public
-> DABstep benchmark data (Adyen + Hugging Face), not on live merchant data.
+> Prototype built in December 2026 to learn agent design, RAG and evaluation. It runs on the public
+> DABstep data (Adyen + Hugging Face), not on live merchant data.
 
-## Why
+## What it does
 
-Every card payment costs the shop a fee, and the fee depends on many rules: card scheme,
-credit or debit, ACI, account type, MCC, capture delay, monthly volume and monthly fraud level.
-Merchants and analysts spend real time answering questions like "why did my fees change?".
-PayLens is a small, measurable version of an AI payments analyst.
+Every card payment costs the shop a fee, and the fee depends on nine conditions at once: card scheme,
+credit or debit, domestic or international, ACI, account type, MCC, capture delay, monthly volume and
+monthly fraud level. DABstep has 138,236 payments, 30 shops, 1,000 fee rules and a merchant manual.
+
+Example questions PayLens answers:
+- "For credit transactions, what would be the average fee GlobalCard charges for a 10 EUR transaction?"
+- "Which fee rules applied to Belles_cookbook_store in March 2023?"
+- "If the rate of fee rule 384 changed to 1, how much would Belles_cookbook_store pay in January?"
+- "According to the manual, what does ACI F mean?"
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     Q[Question] --> API[FastAPI POST /ask]
-    API --> A[CodeAgent: gpt-oss-120b on Groq]
-    A -->|calls| T[Fee engine tools: tools.py]
-    A -->|calls| R[Manual search: rag.py]
+    API --> A[ask: retries + guardrails]
+    A --> L[CodeAgent: gpt-oss-120b on Groq]
+    L -->|writes Python that calls| T[Fee engine tools: tools.py]
+    L -->|writes Python that calls| R[Manual search: rag.py]
     T --> D[(payments, shops, 1,000 fee rules)]
-    R --> M[(manual.md)]
-    A --> G[Answer + code guardrails]
+    R --> M[(manual.md: chunks + vectors)]
+    E[eval.py: 26 questions] --> A
 ```
 
-## How it works
+**The one idea:** the LLM plans, Python calculates. The LLM never does money arithmetic itself.
 
-1. **Fee engine (`tools.py`)** — applies the 9 fee conditions to any payment and computes
-   `fee = fixed_amount + rate * amount / 10000`. Verified against DABstep's official answers
-   with no LLM involved (all 34 fee IDs for a full month match).
-2. **Agent (`agent.py`)** — a smolagents `CodeAgent` that plans, writes Python and calls 10 tools.
-   `ask()` adds retries, a code guardrail (empty answers become "Not Applicable") and JSON-safe output.
-3. **RAG (`rag.py`)** — the manual is split into 28 heading-based chunks, each labelled with its
-   main section (contextual chunk headers), embedded with model2vec (`minishlab/blink-8M`, 256 dims).
-   Search = cosine similarity + a keyword bonus for codes like ACI (hybrid search), top 3 chunks.
-4. **API (`app.py`)** — FastAPI `POST /ask`; pydantic rejects malformed requests (422) before the agent runs.
+1. **Fee engine (`tools.py`)**: applies the 9 fee conditions to any payment
+   (`fee = fixed_amount + rate * amount / 10000`, an empty rule condition means "applies to all").
+   Every tool was checked against DABstep's official answers with no LLM involved
+   (e.g. 34/34 fee IDs for March, 416/416 for task 1464).
+2. **Agent (`agent.py`)**: a smolagents `CodeAgent` with 12 tools, a data guide, temperature 0 and at most
+   8 steps. `ask()` adds retries and code-level guardrails (an empty answer becomes "Not Applicable",
+   numpy values become plain Python).
+3. **RAG (`rag.py`)**: the manual is split at headings into ~28 chunks, each labelled with its main section,
+   embedded with model2vec (`minishlab/blink-8M`, 256 numbers per chunk). Search = cosine similarity plus a
+   keyword bonus for codes like "ACI"; the top 3 chunks go to the agent.
+4. **API (`app.py`)**: FastAPI `POST /ask`; pydantic rejects malformed requests (HTTP 422) before the agent runs.
 
 | Tool | Answers |
 | --- | --- |
 | `fees_for_payment`, `rules_for_payment` | fees and fee rules for one payment |
-| `fee_ids_for_merchant` | fee rules for a merchant over a date range |
-| `find_fee_rules`, `average_fee`, `mcc_code` | rules and average fee under given conditions |
-| `fee_delta` | change in fees if a rule's rate changed |
+| `fee_ids_for_merchant` | fee rules for a shop over a date range |
+| `find_fee_rules`, `average_fee`, `mcc_code` | rules and average fee under stated conditions |
+| `fee_delta` | change in fees if one rule's rate changed |
 | `aci_what_if` | cost of fraudulent payments under another ACI |
-| `fraud_rate_by` | fraud rate (by euro volume) per country, merchant or card |
+| `fraud_rate_by`, `fraud_rate_for` | fraud rate (by euro volume) per group, or for one shop over a period |
+| `shop_info` | a shop's account type, MCC and capture delay |
 | `read_manual` | the 3 most relevant manual sections |
 
-## Evaluation
-
-`eval.py` runs the 10 DABstep **dev** tasks (the ones with public answers) and marks them:
-numbers within 1e-6, lists compared as sets, text exact (case-insensitive).
-
-| Task | Level | Baseline (3 tools) | Final (10 verified tools) |
-| --- | --- | --- | --- |
-| 5 | easy | ✅ | ✅ |
-| 49 | easy | ❌ | ✅ |
-| 70 | easy | ❌ | ❌ |
-| 1273 | hard | ❌ | ✅ |
-| 1305 | hard | ❌ | ✅ |
-| 1464 | hard | ❌ | ✅ |
-| 1681 | hard | ✅ | ✅ |
-| 1753 | hard | ✅ | ✅ |
-| 1871 | hard | ❌ | ✅ |
-| 2697 | hard | ❌ | ❌ right ACI, different cost |
-| **Total** | | **3/10** | **8/10** |
-
-**Tool verification (no LLM):** fee IDs for tasks 1681 (10/10), 1753 (34/34) and 1464 (416/416);
-average fees for 1273 and 1305; fee delta for 1871 and fraud ranking for 49 all match the official answers.
-
-**Efficiency:** fixing a prompt/format conflict and adding section labels to chunks cut the tokens
-for three manual questions from about 56,000 to about 17,600 (3x), with every answer still correct.
-
-**Honest notes**
-- The fixes were tuned on the same 10 dev tasks, so this score is optimistic; the real test is
-  DABstep's 450 hidden tasks.
-- Task 2697: PayLens picks the same ACI as DABstep (E) but computes a different cost (41.66 vs 13.57);
-  DABstep does not document how to combine fees when several rules match one payment.
-- Task 70: the agent answers "yes" about a high-fraud fine, but neither the data nor the manual defines a fine, so the official answer is "Not Applicable". Prompt rules alone did not stop this over-reach.
-- Groq's free tier (8,000 tokens/minute, 200,000/day) limits how often the eval can run.
-
-## Project structure
-
-| File | Purpose |
-| --- | --- |
-| `download_data.py`, `get_tasks.py` | download the DABstep data and dev tasks |
-| `tools.py` | fee engine and analysis functions |
-| `agent.py` | agent, tools, guide and `ask()` |
-| `rag.py` | manual chunking, embeddings and search |
-| `app.py` | FastAPI web API |
-| `eval.py` | automatic evaluation |
-| `check.py`, `verify_tools.py`, `verify_a.py`, `verify_bc.py` | checks against trusted answers |
-| `baseline_*.csv`, `eval_results_*.csv` | evaluation results |
-
-## Run it yourself
+## How to run it
 
 ```bash
 git clone https://github.com/codetekp/paylens
 cd paylens
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-echo "GROQ_API_KEY=your_key_here" > .env      # free key from console.groq.com
-python download_data.py                         # DABstep data -> data/context/
-python get_tasks.py                             # dev tasks -> data/tasks/
-python verify_a.py                              # tools vs official answers, no LLM
-python eval.py 0 5                              # evaluate tasks 0-4
-uvicorn app:app --port 8001                     # API docs at http://127.0.0.1:8001/docs
+echo "GROQ_API_KEY=your_key_here" > .env    # free key from console.groq.com; .env is git-ignored
+python download_data.py                      # DABstep data -> data/context/
+python get_tasks.py                          # 10 official dev tasks -> data/tasks/
+python gold.py                               # our 16 extra questions -> evals/ours.jsonl
+python verify_tools.py                       # tools vs official answers, no LLM
+python eval.py 0 5                           # evaluate questions 0-4 (run in batches)
+python report.py                             # accuracy, latency, tokens and cost
+uvicorn app:app --port 8001                  # API docs at http://127.0.0.1:8001/docs
 ```
+
+Groq's free tier allows 8,000 tokens per minute and 200,000 per day, so `eval.py` waits 30 s between
+questions and is run in batches of 5.
+
+## Results
+
+26 questions: the 10 official DABstep dev tasks, plus 16 of our own in DABstep's style. DABstep keeps the
+answers to its other 450 tasks hidden, so the correct answers to our 16 were computed with separate pandas
+code (`gold.py`), not with the agent's tools.
+
+| Measure | Result (15 Dec 2026) |
+| --- | --- |
+| Accuracy, official DABstep tasks | 9 / 10 |
+| Accuracy, our questions | 16 / 16 |
+| **Accuracy, all 26** | **25 / 26 (96%)** |
+| Median latency | 2.3 s per question |
+| Average tokens | about 6,000 per question |
+| Average cost (Groq paid prices) | about $0.002 per question |
+| Average steps | 1.4 (max 8) |
+
+How it got there: on the 10 official tasks, the first agent (3 tools) scored 3/10 and the verified tools
+took it to 9/10. On the 26-question set, failure analysis found the agent giving up ("Not Applicable") when
+no tool fitted; two new tools and a "compute it yourself with pandas" rule took it from 23/26 to 25/26 with
+no regressions.
+
+## What failed (honest notes)
+
+- **Task 2697** (cheapest ACI for fraudulent payments): PayLens picks the same ACI as DABstep (E) but computes
+  a different cost (41.66 vs 13.57). DABstep does not document how to combine fees when several rules match one
+  payment; PayLens averages them.
+- **Task 70** (a "high-fraud fine"): correct in the latest runs but wrong in earlier ones. Neither the data nor
+  the manual defines a fine, so the answer is "Not Applicable"; the agent sometimes over-reaches. It is flaky,
+  not fixed.
+- **Format errors**: the LLM occasionally writes its answer as plain text instead of code (1 run in 52); the
+  agent recovers, but those runs are slow and costly.
+- **Slow outliers**: a few questions took 60-90 s, mostly waiting for Groq's per-minute token limit.
+- **Overfitting risk**: fixes were made while looking at these same 26 questions, so the score is optimistic.
+  The real test is DABstep's 450 hidden tasks.
+
+## Project structure
+
+| File | Purpose |
+| --- | --- |
+| `tools.py` | fee engine and analysis functions |
+| `agent.py` | the 12 tools, data guide, model, agent, `ask()` and `ask_with_stats()` |
+| `rag.py` | manual chunking, embeddings and search |
+| `app.py` | FastAPI web API |
+| `eval.py`, `report.py`, `compare.py` | evaluation in batches, results report, before/after comparison |
+| `gold.py`, `evals/ours.jsonl` | our 16 extra questions and their independently computed answers |
+| `verify_tools.py`, `verify_a.py`, `verify_bc.py` | tool checks against official answers, no LLM |
+| `results/` | evaluation results (CSV) and the before/after table |
 
 ## What I learned
 
 - Verify deterministic tools against ground truth before trusting an agent.
-- Tool design beats prompting: labelled outputs took one task from 1/3 to 3/3 runs correct;
-  forgiving inputs stopped the agent's empty arguments from breaking filters.
-- Measure tokens, not just accuracy: two small fixes made the agent 3x cheaper.
-- Put guardrails in code, not only in prompts.
+- Tool design beats prompting: labelled outputs, forgiving inputs and the right tools fixed more than prompt rules.
+- Group failures by cause and fix the biggest group; re-run everything to catch regressions.
+- Put guardrails in code, not only in prompts, and measure tokens and latency, not just accuracy.
 
-## Limitations and next steps
+## Next steps
 
-- Reads CSV files, has no login, and only answers questions (no actions such as refunds).
-- Retrieval can still miss the best section for vague questions.
-- Planned: Docker, automated tests, tracing, deployment.
+Tests (pytest), CI with GitHub Actions, Docker, deployment, tracing, LLM-as-judge, prompt-injection checks,
+and a RAG upgrade (BM25 + vector hybrid search, reranking, recall@3).
 
 ## Credits
 
 DABstep benchmark and data by Adyen and Hugging Face (dataset licence CC-BY-4.0).
 Agent framework: smolagents by Hugging Face. Model served by Groq.
-
-## Eval v2 (14-15 Dec): 26 questions
-
-10 official DABstep dev tasks + 16 of our own in DABstep style (answers computed with separate pandas code; DABstep's other 450 answers are hidden). Fix 1 = shop_info + fraud_rate_for tools and a compute-it-yourself rule.
-
-| Measure | Before fix 1 | After fix 1 |
-| --- | --- | --- |
-| Accuracy (all 26) | 23/26 | 25/26 |
-| Accuracy (official) | 9/10 | 9/10 |
-| Accuracy (ours) | 14/16 | 16/16 |
-| Median latency (s) | 2.1 | 2.3 |
-| Slowest question (s) | 91.5 | 74.2 |
-| Avg tokens / question | 6032 | 6045 |
-| Avg steps | 1.38 | 1.38 |
-| Total cost (USD) | 0.0562 | 0.0549 |
