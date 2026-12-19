@@ -1,5 +1,9 @@
 # PayLens: an AI payments analyst on Adyen's DABstep benchmark
 
+[![tests](https://github.com/codetekp/paylens/actions/workflows/tests.yml/badge.svg)](https://github.com/codetekp/paylens/actions)
+
+Helps merchants understand their payment fees: ask a question in plain English and get a checked number, not a guess.
+
 PayLens answers plain-English questions about card payments, fee rules and a merchant manual.
 An LLM plans the work and writes small Python programs that call verified tools; the tools do
 every money calculation exactly, a search over the manual finds the right sections, a FastAPI
@@ -143,3 +147,21 @@ and a RAG upgrade (BM25 + vector hybrid search, reranking, recall@3).
 
 DABstep benchmark and data by Adyen and Hugging Face (dataset licence CC-BY-4.0).
 Agent framework: smolagents by Hugging Face. Model served by Groq.
+
+## Tests
+
+```bash
+pip install pytest httpx
+python -m pytest -v
+```
+
+10 tests cover the fee engine and the `/ask` API. The AI call is faked, so tests need no API key. Fee-engine tests are skipped automatically when the `data/` folder is missing (for example on GitHub Actions).
+
+## Run with Docker
+
+```bash
+docker build -t paylens .
+docker run -p 8001:8001 --env-file .env -v "$(pwd)/data:/app/data" paylens
+```
+
+The API key is passed at run time from `.env` and is never stored in the image.
